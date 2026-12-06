@@ -119,8 +119,9 @@ document.addEventListener('click', e => {
     el('ex' + d.self).innerHTML = explainHTML(q, d.self); afterScore(d.self);
   }
   else if (d.aiGrade != null) { aiGrade(d.aiGrade); }
+  else if (d.reveal != null) { getQ(d.reveal).revealed = true; showResult(d.reveal, false); }
   else if (d.override != null) {
-    const q = getQ(d.override); q.res.score = 1; paintVerdict(d.override);
+    const q = getQ(d.override); q.res.score = 1; q.res.oks = q.res.oks.map(() => true); if (q.attempts <= 1) { q.firstScore = 1; q.everWrong = false; } paintVerdict(d.override); showResult(d.override, false);
     el('ex' + d.override).innerHTML = explainHTML(q, d.override); afterScore(d.override);
   }
   else if (d.drill) { S.topics = new Set([d.drill]); renderSetup(); generate(); }
@@ -137,8 +138,8 @@ $('#topicList').addEventListener('change', e => {
 });
 $('#genBtn').addEventListener('click', () => generate());
 $('#submitBtn').addEventListener('click', submitAll);
-$('#questions').addEventListener('input', updateAnswered);
-$('#questions').addEventListener('change', updateAnswered);
+$('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); });
+$('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); });
 $('#kbSearch').addEventListener('input', renderKB);
 $('#mkPractice').addEventListener('click', () => {
   const list = store.get('mistakes', []); if (!list.length) return;

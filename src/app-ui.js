@@ -1,16 +1,103 @@
 // ---------- grading ----------
 const norm = s => String(s).trim().replace(/\s+/g, '').replace(/"/g, "'").replace(/;+$/, '');
 const loosen = s => norm(s).toLowerCase().replace(/array\(|\)|\[|\]/g, '');
-function blankOk(input, b, loose) {
+
+// Canonical form of a code answer, so equivalent spellings compare equal:
+// argument order of string-only lists (select('a','b') = select('b','a')), order of + and * terms,
+// redundant outer parentheses, are.equal_to(x) = x, and common numpy aliases.
+function unwrapCall(s, name) {
+  let i;
+  while ((i = s.indexOf(name + '(')) >= 0) {
+    let d = 0, j = i + name.length;
+    for (; j < s.length; j++) { if (s[j] === '(') d++; else if (s[j] === ')' && --d === 0) break; }
+    if (j >= s.length) break;
+    s = s.slice(0, i) + s.slice(i + name.length + 1, j) + s.slice(j + 1);
+  }
+  return s;
+}
+// Split at top level (outside brackets and quotes) on any separator in seps; returns [piece, separatorBefore] pairs.
+function splitTop(s, test) {
+  const out = []; let d = 0, q = false, start = 0, sep = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "'") { q = !q; continue; }
+    if (q) continue;
+    if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--;
+    else if (d === 0) { const m = test(s, i); if (m) { out.push([s.slice(start, i), sep]); sep = m; start = i + m.length; i += m.length - 1; } }
+  }
+  out.push([s.slice(start), sep]);
+  return out;
+}
+function outerParens(s) {
+  while (s.startsWith('(') && s.endsWith(')')) {
+    let d = 0, ok = true;
+    for (let i = 0; i < s.length; i++) { if (s[i] === '(') d++; else if (s[i] === ')') { d--; if (d === 0 && i < s.length - 1) { ok = false; break; } } }
+    if (!ok) break; s = s.slice(1, -1);
+  }
+  return s;
+}
+function canonAtom(s) { // canonicalize the inside of every bracket group, keep the rest as written
+  let out = '', i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === "'") { const j = s.indexOf("'", i + 1); const k = j < 0 ? s.length : j + 1; out += s.slice(i, k); i = k; continue; }
+    if (c === '(' || c === '[') {
+      const close = c === '(' ? ')' : ']'; let d = 0, j = i, q = false;
+      for (; j < s.length; j++) { const x = s[j]; if (x === "'") q = !q; if (q) continue; if (x === c) d++; else if (x === close && --d === 0) break; }
+      const fn = (out.match(/(\w+)$/) || [])[1];
+      out += c + canonExpr(s.slice(i + 1, j), c === '(' && UNORDERED.includes(fn)) + close; i = j + 1; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+const UNORDERED = ['select', 'drop'];   // column order inside these calls does not change the answer
+function canonExpr(e, unordered = false) {
+  e = outerParens(e);
+  if (!e) return e;
+  const commas = splitTop(e, (s, i) => s[i] === ',' ? ',' : '');
+  if (commas.length > 1) {
+    const parts = commas.map(([p]) => canonExpr(p));
+    if (unordered && parts.every(p => /^'[^']*'$/.test(p))) parts.sort();
+    return parts.join(',');
+  }
+  const cmp = splitTop(e, (s, i) => { for (const op of ['>=', '<=', '==', '!=']) if (s.startsWith(op, i)) return op; return (s[i] === '>' || s[i] === '<') ? s[i] : ''; });
+  if (cmp.length > 1) return cmp.map(([p, sep]) => sep + canonExpr(p)).join('');
+  const binary = (s, i) => i > 0 && !/[*\/(,=<>+-]/.test(s[i - 1]) && !(s[i - 1] === 'e' && /\d/.test(s[i - 2] || '') && /\d/.test(s[i + 1] || '') && !/[A-Za-z_]/.test(s[i - 3] || ''));
+  const terms = splitTop(e, (s, i) => (s[i] === '+' || s[i] === '-') && binary(s, i) ? s[i] : '');
+  const canonTerm = t => {
+    const f = splitTop(t, (s, i) => s[i] === '*' && s[i + 1] !== '*' && s[i - 1] !== '*' ? '*' : '');
+    return f.length > 1 ? f.map(([p]) => canonAtom(outerParens(p))).sort().join('*') : canonAtom(t);
+  };
+  if (terms.length === 1) return canonTerm(e);
+  return terms.map(([t, sign]) => (sign === '-' ? '-' : '+') + canonTerm(t)).sort().join('');
+}
+function canonCode(s, unordered = false) {
+  let v = norm(s);
+  v = unwrapCall(v, 'are.equal_to');
+  v = v.replace(/np\.average\(/g, 'np.mean(').replace(/np\.sum\(/g, 'sum(').replace(/np\.abs\(/g, 'abs(').replace(/np\.max\(/g, 'max(').replace(/np\.min\(/g, 'min(')
+       .replace(/\.sample\(with_replacement=True\)/g, '.sample()').replace(/descending=True/g, 'descending=True');
+  try { return canonExpr(v, unordered); } catch { return v; }
+}
+function blankOk(input, b, loose, unordered = false) {
   const v = loose ? loosen(input) : norm(input);
   if (!v) return false;
+  const cv = loose ? v : canonCode(input, unordered);
   return b.acc.some(a => {
     const x = loose ? loosen(a) : norm(a);
     if (v === x) return true;
+    if (!loose && cv === canonCode(a, unordered)) return true;
     if (loose && /^[-\d.e]+$/.test(v) && !isNaN(parseFloat(x)) && Math.abs(parseFloat(v) - parseFloat(x)) < 1e-9) return true;
     if (loose && /^\d+\/\d+$/.test(v)) { const [p, q] = v.split('/').map(Number); return Math.abs(p / q - parseFloat(x)) < 1e-9; }
     return false;
   });
+}
+// Blanks whose order does not matter: two filters in a row (.where([A]).where([B])), or groups the question lists in q.swap.
+function swapGroups(q) {
+  const g = (q.swap || []).map(x => x.slice());
+  const re = /\.where\(\[([A-Z])\]\)\.where\(\[([A-Z])\]\)/g; let m;
+  while ((m = re.exec(q.code || ''))) g.push([m[1], m[2]]);
+  return g.map(ls => ls.map(l => q.blanks.findIndex(b => b.l === l)).filter(i => i >= 0)).filter(ix => ix.length === 2);
 }
 const el = id => document.getElementById(id);
 function grade(q, key) {
@@ -26,38 +113,70 @@ function grade(q, key) {
     return {score: exact ? 1 : Math.max(0, (hits - wrong) / q.a.length) * 0.5, pick: picks, right: q.a, exact};
   }
   if (q.k === 'code') {
-    const oks = q.blanks.map((b, j) => blankOk(el(`q${key}b${j}`).value, b, q.loose));
+    const vals = q.blanks.map((_, j) => el(`q${key}b${j}`).value);
+    // A blank written as the argument list of .select([A]) or .drop([A]) may list its columns in any order.
+    const un = q.blanks.map(b => UNORDERED.includes(((q.code || '').match(new RegExp('\\.(\\w+)\\(\\[' + b.l + '\\]\\)')) || [])[1]));
+    const ok = (v, j) => blankOk(v, q.blanks[j], q.loose, un[j]);
+    const oks = q.blanks.map((_, j) => ok(vals[j], j));
+    for (const [i, j] of swapGroups(q)) {
+      if (oks[i] && oks[j]) continue;
+      if (ok(vals[j], i) && ok(vals[i], j)) { oks[i] = true; oks[j] = true; }
+    }
     return {score: oks.filter(Boolean).length / oks.length, oks};
   }
   return {score: q.self == null ? null : q.self};
 }
 
-// Shows a graded unit. regrade=false re-displays an existing result (after a language switch).
-function showResult(key, regrade = true) {
+// Shows a graded unit. Answers stay editable: change them and check again.
+// regrade=false re-displays the stored result (after a language switch); reveal=true shows the answer even if wrong.
+function clearMarks(card, key) {
+  card.querySelectorAll(':scope > .opts .opt').forEach(o => o.classList.remove('is-right', 'is-wrong'));
+  card.querySelectorAll(':scope > .blanks input').forEach(i => i.classList.remove('ok', 'no'));
+}
+function showResult(key, regrade = true, reveal = false) {
   key = String(key);
   const q = getQ(key); const card = el('qcard' + key);
   if (!q || !card) return;
-  if (regrade || !q.res) q.res = grade(q, key);
-  card.querySelectorAll(':scope > .opts input, :scope > .blanks input, :scope > textarea').forEach(e => { if (q.k === 'code') e.readOnly = true; else e.disabled = true; });
-  card.querySelector(':scope > .q-actions [data-check]')?.remove();
+  if (regrade || !q.res) { q.res = grade(q, key); q.attempts = (q.attempts || 0) + 1; }
+  if (reveal || q.k === 'short') q.revealed = true;
+  const right = q.k !== 'short' && q.res.score >= 1;
+  const show = right || q.revealed || S.submitted;
+  clearMarks(card, key);
   if (q.k === 'mc' || q.k === 'tf' || q.k === 'multi') {
     card.querySelectorAll(':scope > .opts .opt').forEach(o => {
-      const j = +o.dataset.j;
-      if (q.res.right.includes(j)) o.classList.add('is-right');
-      else if (q.res.pick.includes(j)) o.classList.add('is-wrong');
+      const j = +o.dataset.j, picked = q.res.pick.includes(j), good = q.res.right.includes(j);
+      if (picked && good) o.classList.add('is-right');
+      else if (picked) o.classList.add('is-wrong');
+      else if (good && show) o.classList.add('is-right');
     });
   }
   if (q.k === 'code') q.res.oks.forEach((ok, j) => el(`q${key}b${j}`).classList.add(ok ? 'ok' : 'no'));
   paintVerdict(key);
-  el('ex' + key).innerHTML = explainHTML(q, key);
+  el('ex' + key).innerHTML = show ? explainHTML(q, key)
+    : `<div class="tryagain">${t('tryAgain')} <button class="ghost" data-reveal="${key}">${t('reveal')}</button></div>`;
+  const actions = card.querySelector(':scope > .q-actions');
+  let btn = actions.querySelector('[data-check]');
+  if (q.k === 'short') btn?.remove();
+  else { if (!btn) { btn = document.createElement('button'); btn.className = 'ghost'; btn.dataset.check = key; actions.prepend(btn); } btn.textContent = t('recheck'); }
   if (regrade) afterScore(key); else if (key.includes('-')) paintCase(+key.split('-')[0]);
+}
+// Called when an answer changes after it was checked: the old marks no longer apply.
+function markStale(target) {
+  const card = target.closest('.part, .q'); if (!card || !card.id.startsWith('qcard')) return;
+  const key = card.id.slice(5), q = getQ(key);
+  if (!q || !q.res || q.k === 'short') return;
+  clearMarks(card, key);
+  const v = el('v' + key); v.className = 'verdict stale'; v.textContent = t('changed');
 }
 function afterScore(key) {
   const [i, j] = String(key).split('-');
   const top = S.exam[+i];
   if (j != null) paintCase(+i);
-  const scores = top.k === 'case' ? top.parts.map(unitScore) : [unitScore(top)];
-  if (scores.some(s => s != null && s < 1)) addMistake(top);
+  const parts = top.k === 'case' ? top.parts : [top];
+  parts.forEach(p => { const s = unitScore(p); if (s == null) return; if (p.firstScore == null) p.firstScore = s; if (s < 1) p.everWrong = true; });
+  const scores = parts.map(unitScore);
+  // A question missed once stays in the mistake book even after you fix it; one right on the first try leaves it.
+  if (parts.some(p => p.everWrong)) addMistake(top);
   else if (scores.every(s => s != null && s >= 1)) dropMistake(top.id);
   if (S.submitted) renderResults();
 }
@@ -72,7 +191,7 @@ function paintVerdict(key) {
   if (s == null) { v.className = 'verdict'; v.textContent = q.k === 'short' ? t('selfPrompt') : ''; return; }
   v.className = 'verdict ' + (s >= 1 ? 'good' : s > 0 ? 'part' : 'bad');
   const p = ptsOf(q);
-  v.textContent = t(s >= 1 ? 'vRight' : s > 0 ? 'vPart' : 'vWrong') + ` · ${fmt(s * p, 1)}/${p} pts`;
+  v.textContent = t(s >= 1 ? 'vRight' : s > 0 ? 'vPart' : 'vWrong') + ` · ${fmt(s * p, 1)}/${p} pts` + (q.attempts > 1 ? t('attemptN', {n: q.attempts}) : '');
 }
 function explainHTML(q, key) {
   let ans = '';
@@ -93,8 +212,8 @@ function explainHTML(q, key) {
 }
 
 function submitAll() {
-  units().forEach(({q, key}) => { if (!q.res) showResult(key); });
   S.submitted = true; S.endedAt = Date.now(); clearInterval(S.timer);
+  units().forEach(({q, key}) => showResult(key, q.k !== 'short' || !q.res, true));
   renderResults();
   $('#results').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
@@ -103,14 +222,15 @@ function renderResults() {
   const graded = us.filter(u => unitScore(u.q) != null);
   const pending = us.filter(u => u.q.k === 'short' && u.q.self == null).length;
   const got = graded.reduce((s, u) => s + unitScore(u.q) * ptsOf(u.q), 0);
+  const first = graded.reduce((s, u) => s + (u.q.firstScore ?? unitScore(u.q)) * ptsOf(u.q), 0);
   const possible = graded.reduce((s, u) => s + ptsOf(u.q), 0);
   const per = {};
   graded.forEach(u => (u.q.t || u.parent.t).forEach(x => { if (!TOPIC[x]) return; per[x] = per[x] || [0, 0]; per[x][0] += unitScore(u.q) * ptsOf(u.q); per[x][1] += ptsOf(u.q); }));
   const secs = Math.floor(((S.endedAt || Date.now()) - S.startedAt) / 1000);
-  const wrong = S.exam.filter(q => (q.k === 'case' ? q.parts : [q]).some(p => { const s = unitScore(p); return s != null && s < 1; })).length;
+  const wrong = S.exam.filter(q => (q.k === 'case' ? q.parts : [q]).some(p => p.everWrong || (unitScore(p) != null && unitScore(p) < 1))).length;
   $('#results').hidden = false;
   $('#results').innerHTML = `
-    <div class="score"><b>${fmt(got, 1)} / ${possible}</b><span>${t('resLine', {pct: possible ? Math.round(got / possible * 100) : 0, m: Math.floor(secs / 60), s: secs % 60})}${pending ? t('resPending', {n: pending}) : ''}</span></div>
+    <div class="score"><b>${fmt(got, 1)} / ${possible}</b><span>${t('resLine', {pct: possible ? Math.round(got / possible * 100) : 0, m: Math.floor(secs / 60), s: secs % 60})}${Math.abs(first - got) > 1e-9 ? t('firstTry', {a: fmt(first, 1), b: possible}) : ''}${pending ? t('resPending', {n: pending}) : ''}</span></div>
     <div class="bars">${Object.entries(per).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1]).map(([x, [s, n]]) => `
       <div class="bar"><span>${esc(LANG === 'zh' ? TOPIC[x].zh + ' ' : '')}<span class="${LANG === 'zh' ? 'hint' : ''}">${esc(topicName(x))}</span></span><span class="track"><span class="fill" style="width:${Math.round(s / n * 100)}%"></span></span><span class="v">${fmt(s, 1)}/${n}</span></div>`).join('')}</div>
     <p class="hint">${t('resHint')}</p>
