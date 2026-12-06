@@ -164,7 +164,7 @@ $('#mkClear').addEventListener('click', e => {
 
 // ---------- start ----------
 applyStatic(); renderSetup(); if (S.src === 'ai') $('#aiBox').open = true; renderKB(); renderMistakes(); route();
-if (!restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
+if (!openAskLink() && !restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
 renderPinUI();
 if (window.claude?.use) {
   window.claude.use('sample').then(s => { if (s) { S.sample = s; renderSetup(); } }).catch(() => {});

@@ -177,6 +177,7 @@ textarea { font-family: var(--f-body); font-size: 14.5px; min-height: 92px; resi
 .explain ul { margin: 0; padding-left: 20px; }
 .explain .ai-fb { border-top: 1px dashed var(--line); padding-top: 8px; }
 .ask-btn { justify-self: start; }
+.ask-link { justify-self: start; text-decoration: none; display: inline-block; font-size: 14px; padding: 10px 16px; }
 .ask { border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 10px; }
 .ask-h { font-weight: 600; font-size: 13.5px; }
 .msg { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
@@ -672,6 +673,10 @@ const UI = {
   tfTitle:{zh:'True or False', en:'True or False', es:'Verdadero o falso'}, tfBg:{zh:'For each statement below, choose True or False. Each part is worth 2 points.', en:'For each statement below, choose True or False. Each part is worth 2 points.', es:'Para cada afirmación, elige Verdadero o Falso. Cada parte vale 2 puntos.'},
   foot:{zh:'非官方学习工具，与 UC Berkeley 及 Data 8 / Data C8 课程团队无关。所有题目和概念解释均为原创；知识点范围参考课程教材 Computational and Inferential Thinking（Adhikari、DeNero、Wagner 著，CC BY-NC-ND 4.0），题型参考 data8.org 公开的历年考试。Unofficial study tool, not affiliated with UC Berkeley or the course staff.', en:'Unofficial study tool, not affiliated with UC Berkeley or the Data 8 / Data C8 course staff. All questions and concept explanations are original. Topic coverage follows the course textbook Computational and Inferential Thinking by Ani Adhikari, John DeNero, and David Wagner (CC BY-NC-ND 4.0), and question styles follow the past exams posted on data8.org.', es:'Herramienta de estudio no oficial, sin relación con UC Berkeley ni con el equipo de Data 8 / Data C8. Todas las preguntas y explicaciones son originales. Los temas siguen el libro del curso Computational and Inferential Thinking de Ani Adhikari, John DeNero y David Wagner (CC BY-NC-ND 4.0), y el estilo de las preguntas sigue los exámenes publicados en data8.org.'},
   langLabel:{zh:'界面语言', en:'Language', es:'Idioma'},
+  askInClaude:{zh:'在 Claude 里直接问这道题 ↗', en:'Ask Claude about this question ↗', es:'Preguntar a Claude sobre esta pregunta ↗'},
+  askInClaudeHint:{zh:'会在 Claude 版本里打开同一道题，答案和解析已展开，直接打字提问，回答就显示在网页里。用的是你登录的 Claude 账号，不需要 API key。', en:'Opens this same question in the Claude version, with the answer and explanation shown. Type your question and the answer appears right on the page, using the Claude account you are signed in to, with no API key.', es:'Abre esta misma pregunta en la versión de Claude, con la respuesta y la explicación visibles. Escribe tu duda y la respuesta aparece en la página, con la cuenta de Claude con la que iniciaste sesión, sin clave API.'},
+  askLanded:{zh:'这是你在网站上点的那道题，答案和解析已经展开。在下方输入你的问题，Claude 会直接在这里回答。（你在网站上的作答没有带过来。）', en:'This is the question you opened from the website, with the answer and explanation shown. Type your question below and Claude answers right here. (Your answer on the website is not carried over.)', es:'Esta es la pregunta que abriste desde el sitio, con la respuesta y la explicación visibles. Escribe tu duda abajo y Claude responde aquí mismo. (Tu respuesta en el sitio no se trae.)'},
+  tAsk:{zh:'问 Claude · 单题', en:'Ask Claude · one question', es:'Preguntar a Claude · una pregunta'},
   askOpen:{zh:'对解析有疑问？问 {who}', en:'Not convinced? Ask {who}', es:'¿Dudas? Pregunta a {who}'},
   askPh:{zh:'比如：为什么 C 不对？能换个例子解释吗？（Ctrl/⌘ + Enter 发送）', en:'e.g. Why is C wrong? Can you explain with another example? (Ctrl/⌘ + Enter to send)', es:'p. ej. ¿Por qué C es incorrecta? ¿Puedes explicarlo con otro ejemplo? (Ctrl/⌘ + Enter para enviar)'},
   askSend:{zh:'发送', en:'Send', es:'Enviar'}, askYou:{zh:'你', en:'You', es:'Tú'}, askThinking:{zh:'思考中…', en:'Thinking…', es:'Pensando…'},
@@ -3625,7 +3630,22 @@ ${q.code ? 'Code:\n' + q.code + '\n' : ''}${q.c ? 'Choices:\n' + q.c.map((c, j) 
 ${q.p && q.p.length ? 'Grading key points: ' + q.p.join(' | ') + '\n' : ''}Official explanation: ${q.e || '(none)'}
 Student's answer: ${studentAnswer(q, key)}`;
 }
+// A link that opens this same question in the Claude version of the page (plain #name only: letters, digits, hyphens).
+function askHash(q, key) {
+  const parent = String(key).includes('-') ? S.exam[+String(key).split('-')[0]] : null;
+  let h = null;
+  if (parent && CASES.some(c => c.id === parent.id)) h = `ask-c-${parent.id}-p-${q.l}`;
+  else if (!parent && q._src?.genId) h = `ask-g-${q._src.genId}-s-${q._src.seed}`;
+  else if (BANK.some(b => b.id === q.id)) h = `ask-b-${q.id}`;
+  return h && /^[A-Za-z0-9-]+$/.test(h) ? h : null;
+}
+// Off Claude, without an API key, the in-page answer comes from the Claude version of this page.
+const useClaudeLink = () => !IN_CLAUDE && S.ai.provider === 'chat';
 function askHTML(q, key) {
+  if (useClaudeLink()) {
+    const h = askHash(q, key);
+    if (h) return `<div class="ask"><a class="primary ask-link" href="${ART_URL}#${h}" target="_blank" rel="noopener">${esc(t('askInClaude'))}</a><p class="hint">${esc(t('askInClaudeHint'))}</p></div>`;
+  }
   if (!q.askOpen) return `<button class="ghost ask-btn" data-ask-open="${key}">${esc(t('askOpen', {who: askWho()}))}</button>`;
   const thread = (q.chat || []).map(m => `<div class="msg ${m.role}"><b>${esc(m.role === 'user' ? t('askYou') : askWho())}</b><div class="msg-body">${m.role === 'user' ? rich(m.content) : md(m.content || t('askThinking'))}</div></div>`).join('');
   return `<div class="ask" id="ask${key}">
@@ -3666,6 +3686,30 @@ async function askSend(key) {
     q.askBusy = false; rerenderExplain(key); savePinned();
     if (q.askNote && el(`askIn${key}`)) el(`askIn${key}`).value = text;
   }
+}
+
+// In the Claude version: a link like #ask-b-ci1 opens that one question with its answer shown and the ask box open.
+function openAskLink() {
+  const h = location.hash.slice(1);
+  if (!h.startsWith('ask-')) return false;
+  let src = null, part = null;
+  let m;
+  if ((m = h.match(/^ask-b-([A-Za-z0-9-]+)$/))) src = BANK.find(b => b.id === m[1]);
+  else if ((m = h.match(/^ask-c-([A-Za-z0-9-]+)-p-([a-z]+)$/))) { src = CASES.find(c => c.id === m[1]); part = m[2]; }
+  else if ((m = h.match(/^ask-g-([A-Za-z0-9-]+)-s-(\d+)$/))) { const g = GENS.find(x => x.id === m[1]); if (g) src = {genId: g.id, seed: +m[2], id: g.id + '-link', t: g.t, d: g.d}; }
+  if (!src) return false;
+  S.pinned = false;               // keep any pinned paper in storage, but do not overwrite it with this one question
+  S.title = {key: 'tAsk'}; S.exam = [prep(src)];
+  renderExam();
+  const key = part ? `0-${S.exam[0].parts.findIndex(p => p.l === part)}` : '0';
+  const q = getQ(key);
+  if (!q) return false;
+  q.revealed = true; q.askOpen = true;
+  el('ex' + key).innerHTML = explainHTML(q, key);
+  location.hash = '#paper';
+  setStatus(t('askLanded'));
+  setTimeout(() => { el('qcard' + key)?.scrollIntoView({block: 'start'}); el('askIn' + key)?.focus(); }, 80);
+  return true;
 }
 
 // ---------- grading ----------
@@ -4419,7 +4463,7 @@ $('#mkClear').addEventListener('click', e => {
 
 // ---------- start ----------
 applyStatic(); renderSetup(); if (S.src === 'ai') $('#aiBox').open = true; renderKB(); renderMistakes(); route();
-if (!restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
+if (!openAskLink() && !restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
 renderPinUI();
 if (window.claude?.use) {
   window.claude.use('sample').then(s => { if (s) { S.sample = s; renderSetup(); } }).catch(() => {});

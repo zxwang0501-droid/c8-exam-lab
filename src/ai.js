@@ -181,7 +181,22 @@ ${q.code ? 'Code:\n' + q.code + '\n' : ''}${q.c ? 'Choices:\n' + q.c.map((c, j) 
 ${q.p && q.p.length ? 'Grading key points: ' + q.p.join(' | ') + '\n' : ''}Official explanation: ${q.e || '(none)'}
 Student's answer: ${studentAnswer(q, key)}`;
 }
+// A link that opens this same question in the Claude version of the page (plain #name only: letters, digits, hyphens).
+function askHash(q, key) {
+  const parent = String(key).includes('-') ? S.exam[+String(key).split('-')[0]] : null;
+  let h = null;
+  if (parent && CASES.some(c => c.id === parent.id)) h = `ask-c-${parent.id}-p-${q.l}`;
+  else if (!parent && q._src?.genId) h = `ask-g-${q._src.genId}-s-${q._src.seed}`;
+  else if (BANK.some(b => b.id === q.id)) h = `ask-b-${q.id}`;
+  return h && /^[A-Za-z0-9-]+$/.test(h) ? h : null;
+}
+// Off Claude, without an API key, the in-page answer comes from the Claude version of this page.
+const useClaudeLink = () => !IN_CLAUDE && S.ai.provider === 'chat';
 function askHTML(q, key) {
+  if (useClaudeLink()) {
+    const h = askHash(q, key);
+    if (h) return `<div class="ask"><a class="primary ask-link" href="${ART_URL}#${h}" target="_blank" rel="noopener">${esc(t('askInClaude'))}</a><p class="hint">${esc(t('askInClaudeHint'))}</p></div>`;
+  }
   if (!q.askOpen) return `<button class="ghost ask-btn" data-ask-open="${key}">${esc(t('askOpen', {who: askWho()}))}</button>`;
   const thread = (q.chat || []).map(m => `<div class="msg ${m.role}"><b>${esc(m.role === 'user' ? t('askYou') : askWho())}</b><div class="msg-body">${m.role === 'user' ? rich(m.content) : md(m.content || t('askThinking'))}</div></div>`).join('');
   return `<div class="ask" id="ask${key}">
@@ -222,4 +237,28 @@ async function askSend(key) {
     q.askBusy = false; rerenderExplain(key); savePinned();
     if (q.askNote && el(`askIn${key}`)) el(`askIn${key}`).value = text;
   }
+}
+
+// In the Claude version: a link like #ask-b-ci1 opens that one question with its answer shown and the ask box open.
+function openAskLink() {
+  const h = location.hash.slice(1);
+  if (!h.startsWith('ask-')) return false;
+  let src = null, part = null;
+  let m;
+  if ((m = h.match(/^ask-b-([A-Za-z0-9-]+)$/))) src = BANK.find(b => b.id === m[1]);
+  else if ((m = h.match(/^ask-c-([A-Za-z0-9-]+)-p-([a-z]+)$/))) { src = CASES.find(c => c.id === m[1]); part = m[2]; }
+  else if ((m = h.match(/^ask-g-([A-Za-z0-9-]+)-s-(\d+)$/))) { const g = GENS.find(x => x.id === m[1]); if (g) src = {genId: g.id, seed: +m[2], id: g.id + '-link', t: g.t, d: g.d}; }
+  if (!src) return false;
+  S.pinned = false;               // keep any pinned paper in storage, but do not overwrite it with this one question
+  S.title = {key: 'tAsk'}; S.exam = [prep(src)];
+  renderExam();
+  const key = part ? `0-${S.exam[0].parts.findIndex(p => p.l === part)}` : '0';
+  const q = getQ(key);
+  if (!q) return false;
+  q.revealed = true; q.askOpen = true;
+  el('ex' + key).innerHTML = explainHTML(q, key);
+  location.hash = '#paper';
+  setStatus(t('askLanded'));
+  setTimeout(() => { el('qcard' + key)?.scrollIntoView({block: 'start'}); el('askIn' + key)?.focus(); }, 80);
+  return true;
 }
