@@ -86,6 +86,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.lang) { setLang(d.lang); return; }
+  if (d.mkdel) { deleteMistake(d.mkdel); return; }
+  if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
   if (d.act === 'chatCopy') { copyText(S.chatPrompt).then(ok => { el('chatCopied').textContent = t(ok ? 'copied' : 'copyFail'); if (!ok) { const dt = document.querySelector('.chatflow details'); if (dt) dt.open = true; el('chatPromptBox')?.select(); } }); return; }
   if (d.act === 'chatImport') {
@@ -150,7 +152,7 @@ $('#mkPractice').addEventListener('click', () => {
 let clearArmed = false;
 $('#mkClear').addEventListener('click', e => {
   if (!clearArmed) { clearArmed = true; e.target.textContent = t('mkConfirm'); setTimeout(() => { clearArmed = false; e.target.textContent = t('mkClear'); }, 3000); return; }
-  store.set('mistakes', []); clearArmed = false; e.target.textContent = t('mkClear'); renderMistakes();
+  store.set('mistakes', []); S.mkUndo = null; clearArmed = false; e.target.textContent = t('mkClear'); renderMistakes();
 });
 
 // ---------- start ----------

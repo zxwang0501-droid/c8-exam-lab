@@ -192,6 +192,11 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .mk { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; display: grid; gap: 6px; }
 .mk .stem { font-size: 14.5px; }
 .mk .meta { font-size: 12px; }
+.mk-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mk-del { padding: 4px 10px; font-size: 12.5px; flex: none; }
+.mk-del:hover { border-color: var(--bad); color: var(--bad); }
+.mk-undo { margin-left: 8px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
+.mk-undo .ghost { padding: 3px 10px; font-size: 12.5px; }
 
 @media (max-width: 560px) {
   .paper-head, .q, .submit-bar, .results, .status { padding-left: 16px; padding-right: 16px; }

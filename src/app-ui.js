@@ -248,12 +248,26 @@ function addMistake(q) {
 function dropMistake(id) { store.set('mistakes', store.get('mistakes', []).filter(m => m.id !== id)); renderMistakes(); }
 function renderMistakes() {
   const list = store.get('mistakes', []);
-  $('#mkHint').textContent = list.length ? t('mkHint', {n: list.length}) : t('mkEmpty');
+  $('#mkHint').innerHTML = esc(list.length ? t('mkHint', {n: list.length}) : t('mkEmpty'))
+    + (S.mkUndo ? ` <span class="mk-undo">${esc(t('mkDeleted'))} <button class="ghost" data-act="mkUndo">${esc(t('mkUndo'))}</button></span>` : '');
   $('#mkPractice').disabled = !list.length;
   $('#mkList').innerHTML = list.map(m => {
     let q; try { q = baseOf(m); } catch { q = m; }
-    return `<div class="mk"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
+    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
   }).join('');
+}
+// Remove one saved mistake; the last removal can be undone.
+function deleteMistake(id) {
+  const list = store.get('mistakes', []); const i = list.findIndex(m => m.id === id);
+  if (i < 0) return;
+  S.mkUndo = {item: list[i], index: i};
+  list.splice(i, 1); store.set('mistakes', list); renderMistakes();
+}
+function undoMistake() {
+  if (!S.mkUndo) return;
+  const list = store.get('mistakes', []).filter(m => m.id !== S.mkUndo.item.id);
+  list.splice(Math.min(S.mkUndo.index, list.length), 0, S.mkUndo.item);
+  store.set('mistakes', list); S.mkUndo = null; renderMistakes();
 }
 
 // ---------- Claude: generate & grade ----------

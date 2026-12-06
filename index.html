@@ -209,6 +209,11 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .mk { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 18px; display: grid; gap: 6px; }
 .mk .stem { font-size: 14.5px; }
 .mk .meta { font-size: 12px; }
+.mk-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mk-del { padding: 4px 10px; font-size: 12.5px; flex: none; }
+.mk-del:hover { border-color: var(--bad); color: var(--bad); }
+.mk-undo { margin-left: 8px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
+.mk-undo .ghost { padding: 3px 10px; font-size: 12.5px; }
 
 @media (max-width: 560px) {
   .paper-head, .q, .submit-bar, .results, .status { padding-left: 16px; padding-right: 16px; }
@@ -647,6 +652,8 @@ const UI = {
   tfTitle:{zh:'True or False', en:'True or False', es:'Verdadero o falso'}, tfBg:{zh:'For each statement below, choose True or False. Each part is worth 2 points.', en:'For each statement below, choose True or False. Each part is worth 2 points.', es:'Para cada afirmación, elige Verdadero o Falso. Cada parte vale 2 puntos.'},
   foot:{zh:'非官方学习工具，与 UC Berkeley 及 Data 8 / Data C8 课程团队无关。所有题目和概念解释均为原创；知识点范围参考课程教材 Computational and Inferential Thinking（Adhikari、DeNero、Wagner 著，CC BY-NC-ND 4.0），题型参考 data8.org 公开的历年考试。Unofficial study tool, not affiliated with UC Berkeley or the course staff.', en:'Unofficial study tool, not affiliated with UC Berkeley or the Data 8 / Data C8 course staff. All questions and concept explanations are original. Topic coverage follows the course textbook Computational and Inferential Thinking by Ani Adhikari, John DeNero, and David Wagner (CC BY-NC-ND 4.0), and question styles follow the past exams posted on data8.org.', es:'Herramienta de estudio no oficial, sin relación con UC Berkeley ni con el equipo de Data 8 / Data C8. Todas las preguntas y explicaciones son originales. Los temas siguen el libro del curso Computational and Inferential Thinking de Ani Adhikari, John DeNero y David Wagner (CC BY-NC-ND 4.0), y el estilo de las preguntas sigue los exámenes publicados en data8.org.'},
   langLabel:{zh:'界面语言', en:'Language', es:'Idioma'},
+  mkDel:{zh:'删除', en:'Remove', es:'Quitar'}, mkUndo:{zh:'撤销', en:'Undo', es:'Deshacer'},
+  mkDeleted:{zh:'已删除 1 道。', en:'Removed 1 question.', es:'Se quitó 1 pregunta.'},
   recheck:{zh:'再次检查 Re-check', en:'Check again', es:'Revisar otra vez'}, reveal:{zh:'查看答案和解析', en:'Show answer and explanation', es:'Ver respuesta y explicación'},
   tryAgain:{zh:'可以改一改答案再检查，或者', en:'Change your answer and check again, or', es:'Cambia tu respuesta y revisa otra vez, o'},
   changed:{zh:'答案已修改，点“再次检查”', en:'Answer changed: press Check again', es:'Respuesta cambiada: pulsa Revisar otra vez'},
@@ -3794,12 +3801,26 @@ function addMistake(q) {
 function dropMistake(id) { store.set('mistakes', store.get('mistakes', []).filter(m => m.id !== id)); renderMistakes(); }
 function renderMistakes() {
   const list = store.get('mistakes', []);
-  $('#mkHint').textContent = list.length ? t('mkHint', {n: list.length}) : t('mkEmpty');
+  $('#mkHint').innerHTML = esc(list.length ? t('mkHint', {n: list.length}) : t('mkEmpty'))
+    + (S.mkUndo ? ` <span class="mk-undo">${esc(t('mkDeleted'))} <button class="ghost" data-act="mkUndo">${esc(t('mkUndo'))}</button></span>` : '');
   $('#mkPractice').disabled = !list.length;
   $('#mkList').innerHTML = list.map(m => {
     let q; try { q = baseOf(m); } catch { q = m; }
-    return `<div class="mk"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
+    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
   }).join('');
+}
+// Remove one saved mistake; the last removal can be undone.
+function deleteMistake(id) {
+  const list = store.get('mistakes', []); const i = list.findIndex(m => m.id === id);
+  if (i < 0) return;
+  S.mkUndo = {item: list[i], index: i};
+  list.splice(i, 1); store.set('mistakes', list); renderMistakes();
+}
+function undoMistake() {
+  if (!S.mkUndo) return;
+  const list = store.get('mistakes', []).filter(m => m.id !== S.mkUndo.item.id);
+  list.splice(Math.min(S.mkUndo.index, list.length), 0, S.mkUndo.item);
+  store.set('mistakes', list); S.mkUndo = null; renderMistakes();
 }
 
 // ---------- Claude: generate & grade ----------
@@ -4047,6 +4068,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.lang) { setLang(d.lang); return; }
+  if (d.mkdel) { deleteMistake(d.mkdel); return; }
+  if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
   if (d.act === 'chatCopy') { copyText(S.chatPrompt).then(ok => { el('chatCopied').textContent = t(ok ? 'copied' : 'copyFail'); if (!ok) { const dt = document.querySelector('.chatflow details'); if (dt) dt.open = true; el('chatPromptBox')?.select(); } }); return; }
   if (d.act === 'chatImport') {
@@ -4111,7 +4134,7 @@ $('#mkPractice').addEventListener('click', () => {
 let clearArmed = false;
 $('#mkClear').addEventListener('click', e => {
   if (!clearArmed) { clearArmed = true; e.target.textContent = t('mkConfirm'); setTimeout(() => { clearArmed = false; e.target.textContent = t('mkClear'); }, 3000); return; }
-  store.set('mistakes', []); clearArmed = false; e.target.textContent = t('mkClear'); renderMistakes();
+  store.set('mistakes', []); S.mkUndo = null; clearArmed = false; e.target.textContent = t('mkClear'); renderMistakes();
 });
 
 // ---------- start ----------
