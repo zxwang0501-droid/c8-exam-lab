@@ -97,6 +97,11 @@ main { padding-block: 20px 60px; }
 /* paper screen */
 .paper-page { max-width: 880px; margin: 0 auto; display: grid; gap: 12px; }
 .paper-tools { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tools-r { display: flex; gap: 8px; flex-wrap: wrap; }
+.ghost.pin.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pin-note { font-size: 13px; color: var(--accent); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pin-note .ghost { padding: 3px 10px; font-size: 12.5px; }
+.primary:disabled { opacity: .45; cursor: not-allowed; }
 
 /* setup rail */
 
@@ -312,7 +317,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
         </div>
       </div>
       <div class="genbar">
-        <div class="genbar-text"><b id="sumLine"></b><span class="hint" id="poolInfo"></span></div>
+        <div class="genbar-text"><b id="sumLine"></b><span class="hint" id="poolInfo"></span><span class="pin-note" id="pinNote" hidden></span></div>
         <button class="primary" id="genBtn" data-t="genBtn"></button>
       </div>
     </div>
@@ -322,7 +327,11 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
     <div class="paper-page">
       <div class="paper-tools">
         <button class="ghost" data-act="toSetup" data-t="toSetup"></button>
-        <button class="ghost" data-act="again" data-t="again"></button>
+        <div class="tools-r">
+          <button class="ghost" id="dlBtn" data-act="download" data-t="download"></button>
+          <button class="ghost pin" id="pinBtn" data-act="pin"></button>
+          <button class="ghost" data-act="again" data-t="again"></button>
+        </div>
       </div>
       <div class="paper">
         <div class="paper-head">
@@ -652,6 +661,17 @@ const UI = {
   tfTitle:{zh:'True or False', en:'True or False', es:'Verdadero o falso'}, tfBg:{zh:'For each statement below, choose True or False. Each part is worth 2 points.', en:'For each statement below, choose True or False. Each part is worth 2 points.', es:'Para cada afirmación, elige Verdadero o Falso. Cada parte vale 2 puntos.'},
   foot:{zh:'非官方学习工具，与 UC Berkeley 及 Data 8 / Data C8 课程团队无关。所有题目和概念解释均为原创；知识点范围参考课程教材 Computational and Inferential Thinking（Adhikari、DeNero、Wagner 著，CC BY-NC-ND 4.0），题型参考 data8.org 公开的历年考试。Unofficial study tool, not affiliated with UC Berkeley or the course staff.', en:'Unofficial study tool, not affiliated with UC Berkeley or the Data 8 / Data C8 course staff. All questions and concept explanations are original. Topic coverage follows the course textbook Computational and Inferential Thinking by Ani Adhikari, John DeNero, and David Wagner (CC BY-NC-ND 4.0), and question styles follow the past exams posted on data8.org.', es:'Herramienta de estudio no oficial, sin relación con UC Berkeley ni con el equipo de Data 8 / Data C8. Todas las preguntas y explicaciones son originales. Los temas siguen el libro del curso Computational and Inferential Thinking de Ani Adhikari, John DeNero y David Wagner (CC BY-NC-ND 4.0), y el estilo de las preguntas sigue los exámenes publicados en data8.org.'},
   langLabel:{zh:'界面语言', en:'Language', es:'Idioma'},
+  pin:{zh:'固定这套试卷', en:'Pin this paper', es:'Fijar este examen'}, unpin:{zh:'已固定 · 解除固定', en:'Pinned · Unpin', es:'Fijado · Quitar'},
+  pinnedNote:{zh:'试卷已固定：刷新或重新打开网页，都会保留这套题和你的作答，直到你点“解除固定”。', en:'This paper is pinned: refreshing or reopening the site keeps these questions and your answers until you unpin it.', es:'Este examen está fijado: al recargar o volver a abrir el sitio se conservan las preguntas y tus respuestas hasta que lo quites.'},
+  pinnedShort:{zh:'当前试卷已固定，不能出新题。', en:'A paper is pinned, so new sets are paused.', es:'Hay un examen fijado; no se crean nuevos.'}, unpinShort:{zh:'解除固定', en:'Unpin', es:'Quitar fijado'},
+  pinnedBlock:{zh:'试卷已固定。要出新题，先在试卷页点“已固定 · 解除固定”。', en:'The paper is pinned. To make a new set, unpin it on the Paper page first.', es:'El examen está fijado. Para crear otro, quítalo primero en la página del examen.'},
+  download:{zh:'下载试卷（空白版 + 答案版）', en:'Download (blank + solutions)', es:'Descargar (en blanco + soluciones)'},
+  dlBlank:{zh:'空白卷', en:'Blank paper', es:'Examen en blanco'}, dlSol:{zh:'答案卷', en:'Solutions', es:'Soluciones'},
+  dlName:{zh:'姓名', en:'Name', es:'Nombre'}, dlSid:{zh:'学号', en:'Student ID', es:'ID de estudiante'},
+  dlAlso:{zh:'也接受：', en:'Also accepted: ', es:'También se acepta: '}, dlExpl:{zh:'解析：', en:'Explanation:', es:'Explicación:'},
+  dlDone:{zh:'已下载两个文件：空白卷和答案卷。用浏览器打开即可；想要 PDF，可以在浏览器里打印并选“存储为 PDF”。', en:'Downloaded two files: the blank paper and the solutions. Open them in a browser; to get a PDF, print and choose Save as PDF.', es:'Se descargaron dos archivos: el examen en blanco y las soluciones. Ábrelos en un navegador; para un PDF, imprime y elige Guardar como PDF.'},
+  dlDeclined:{zh:'下载已取消。', en:'Download canceled.', es:'Descarga cancelada.'},
+  dlUnavailable:{zh:'这里暂时不能下载文件。请在 GitHub 网站版本里下载。', en:'Downloads are not available here. Use the GitHub Pages version of the site to download.', es:'Aquí no se pueden descargar archivos. Usa la versión del sitio en GitHub Pages.'},
   mkDel:{zh:'删除', en:'Remove', es:'Quitar'}, mkUndo:{zh:'撤销', en:'Undo', es:'Deshacer'},
   mkDeleted:{zh:'已删除 1 道。', en:'Removed 1 question.', es:'Se quitó 1 pregunta.'},
   recheck:{zh:'再次检查 Re-check', en:'Check again', es:'Revisar otra vez'}, reveal:{zh:'查看答案和解析', en:'Show answer and explanation', es:'Ver respuesta y explicación'},
@@ -3732,6 +3752,7 @@ function afterScore(key) {
   if (parts.some(p => p.everWrong)) addMistake(top);
   else if (scores.every(s => s != null && s >= 1)) dropMistake(top.id);
   if (S.submitted) renderResults();
+  savePinned();
 }
 function paintCase(i) {
   const q = S.exam[i]; const done = q.parts.filter(p => unitScore(p) != null);
@@ -3767,7 +3788,7 @@ function explainHTML(q, key) {
 function submitAll() {
   S.submitted = true; S.endedAt = Date.now(); clearInterval(S.timer);
   units().forEach(({q, key}) => showResult(key, q.k !== 'short' || !q.res, true));
-  renderResults();
+  renderResults(); savePinned();
   $('#results').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 function renderResults() {
@@ -3918,6 +3939,7 @@ function importAIResult(res) {
 }
 
 async function generate() {
+  if (blockIfPinned()) return;
   if (!S.topics.size) { go('exam'); setupErr(t('needTopic')); return; }
   if (!S.kinds.size && !nCases()) { go('exam'); setupErr(t('needType')); return; }
   saveSettings(); setTitle(); S.endedAt = null; setupErr('');
@@ -3980,6 +4002,157 @@ async function aiGrade(key) {
   box.innerHTML = explainHTML(q, key);
 }
 
+// ---------- pinned paper: the same paper (and your answers) survives reloads until you unpin it ----------
+const PIN_KEY = 'pinned';
+S.pinned = !!store.get(PIN_KEY, null);
+const unitState = p => ({res: p.res, self: p.self, ai: p.ai, revealed: p.revealed, firstScore: p.firstScore, everWrong: p.everWrong, attempts: p.attempts});
+function snapshotAnswers() {
+  const a = {};
+  document.querySelectorAll('#questions input, #questions textarea').forEach(e => {
+    if (!e.id) return;
+    if (e.type === 'radio' || e.type === 'checkbox') { if (e.checked) a[e.id] = true; }
+    else if (e.value) a[e.id] = e.value;
+  });
+  return a;
+}
+function savePinned() {
+  if (!S.pinned) return;
+  store.set(PIN_KEY, {
+    items: S.exam.map(q => ({src: q._src, order: q._order, state: q.k === 'case' ? q.parts.map(unitState) : unitState(q)})),
+    title: S.title, mode: S.mode, startedAt: S.startedAt, endedAt: S.endedAt || null, submitted: S.submitted, answers: snapshotAnswers(),
+  });
+}
+let pinTimer = null;
+const savePinnedSoon = () => { if (!S.pinned) return; clearTimeout(pinTimer); pinTimer = setTimeout(savePinned, 400); };
+function restorePinned() {
+  const P = store.get(PIN_KEY, null);
+  if (!P || !Array.isArray(P.items) || !P.items.length) { S.pinned = false; return false; }
+  try {
+    S.title = P.title || {key: 'tPracticeOne'}; S.mode = P.mode || S.mode;
+    S.exam = P.items.map(it => { const q = shuffleChoices(baseOf(it.src), it.order); q._src = it.src; return q; });
+    renderExam();
+    S.startedAt = P.startedAt || S.startedAt;
+    S.exam.forEach((q, i) => {
+      const st = P.items[i].state;
+      if (q.k === 'case') q.parts.forEach((p, j) => Object.assign(p, (st || [])[j] || {})); else Object.assign(q, st || {});
+    });
+    for (const [id, v] of Object.entries(P.answers || {})) { const e = el(id); if (!e) continue; if (v === true) e.checked = true; else e.value = v; }
+    units().forEach(({q, key}) => { if (q.res || q.self != null) showResult(key, false); });
+    if (P.submitted) { S.submitted = true; S.endedAt = P.endedAt; clearInterval(S.timer); renderResults(); }
+    updateAnswered(); renderPinUI();
+    if (!location.hash) location.hash = '#paper';
+    return true;
+  } catch { store.set(PIN_KEY, null); S.pinned = false; return false; }
+}
+function togglePin() {
+  S.pinned = !S.pinned;
+  if (S.pinned) savePinned(); else store.set(PIN_KEY, null);
+  renderPinUI();
+  setStatus(S.pinned ? t('pinnedNote') : '');
+}
+// While a paper is pinned, nothing replaces it; say so where the viewer is.
+function blockIfPinned() {
+  if (!S.pinned) return false;
+  if (location.hash === '#exam' || !location.hash) setupErr(t('pinnedBlock')); else setStatus(t('pinnedBlock'), true);
+  return true;
+}
+function renderPinUI() {
+  const b = $('#pinBtn'); if (b) { b.textContent = t(S.pinned ? 'unpin' : 'pin'); b.classList.toggle('on', S.pinned); b.setAttribute('aria-pressed', S.pinned); }
+  const n = $('#pinNote'); if (n) { n.hidden = !S.pinned; n.innerHTML = S.pinned ? `${esc(t('pinnedShort'))} <button class="ghost" data-act="unpin">${esc(t('unpinShort'))}</button>` : ''; }
+  const g = $('#genBtn'); if (g) g.disabled = S.pinned;
+}
+
+// ---------- download: a blank paper and a solutions paper as two HTML files ----------
+S.downloads = null;
+if (window.claude?.use) window.claude.use('downloads').then(d => { S.downloads = d; }).catch(() => {});
+const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function exportQ(q, label, sol) {
+  const head = `<div class="qh"><b>${esc(label)}</b> <span class="k">${esc(kindShort(q.k))} · ${ptsOf(q)} pts</span></div>`;
+  let body = '';
+  if (q.k === 'mc' || q.k === 'multi' || q.k === 'tf') {
+    const c = q.k === 'tf' ? [t('T'), t('F')] : q.c;
+    const right = q.k === 'tf' ? [q.a ? 0 : 1] : q.k === 'mc' ? [q.a] : q.a;
+    body = `<ol class="ch">${c.map((x, j) => {
+      const on = sol && right.includes(j);
+      const mark = q.k === 'multi' ? (on ? '■' : '□') : (on ? '●' : '○');
+      return `<li class="${on ? 'ok' : ''}"><span class="b">${mark}</span> ${LETTERS[j]}. ${rich(x)}</li>`;
+    }).join('')}</ol>`;
+  } else if (q.k === 'code') {
+    body = `<div class="bl">${q.blanks.map(b => {
+      const lab = b.l === 'output' ? 'output' : `[${esc(b.l)}]`;
+      if (!sol) return `<div>${lab} <span class="line"></span></div>`;
+      const also = b.acc.slice(1);
+      return `<div>${lab} <code class="ok">${esc(b.acc[0])}</code>${also.length ? ` <span class="also">${esc(t('dlAlso'))}${also.map(a => `<code>${esc(a)}</code>`).join(', ')}</span>` : ''}</div>`;
+    }).join('')}</div>`;
+  } else {
+    body = sol ? `<div class="sol"><b>${esc(t('model'))}</b><br>${rich(q.a)}${q.p && q.p.length ? `<br><b>${esc(t('keyPts'))}</b><ul>${q.p.map(p => `<li>${rich(p)}</li>`).join('')}</ul>` : ''}</div>` : '<div class="box"></div>';
+  }
+  const expl = sol && q.e ? `<div class="ex"><b>${esc(t('dlExpl'))}</b> ${rich(q.e)}</div>` : '';
+  return `<div class="q">${head}<div class="stem">${rich(q.q)}</div>${q.code ? `<pre>${esc(q.code)}</pre>` : ''}${body}${expl}</div>`;
+}
+function exportHTML(sol) {
+  const total = S.exam.reduce((s, q) => s + ptsOf(q), 0);
+  const title = examTitle();
+  const items = S.exam.map((q, i) => {
+    if (q.k !== 'case') return exportQ(q, `${i + 1}.`, sol);
+    const tbls = (q.tables || (q.table ? [q.table] : [])).map(tb => `${tb.name ? `<div class="tn"><code>${esc(tb.name)}.show(${tb.rows.length})</code></div>` : ''}<table><tr>${tb.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>${tb.more ? `<div class="more">${esc(t('rowsOmitted', {n: Number(tb.more).toLocaleString('en-US')}))}</div>` : ''}`).join('');
+    return `<section class="case"><h2>${i + 1}. ${esc(q.title)} <span class="k">${ptsOf(q)} pts</span></h2><div class="bg">${rich(q.bg)}</div>${tbls}${q.cols ? `<ul class="cols">${q.cols.map(c => `<li>${rich(c)}</li>`).join('')}</ul>` : ''}${q.code ? `<pre>${esc(q.code)}</pre>` : ''}${q.parts.map((p, j) => exportQ(p, `(${p.l || 'abcdefghij'[j]})`, sol)).join('')}</section>`;
+  }).join('');
+  const lang = {zh: 'zh-CN', en: 'en', es: 'es'}[LANG];
+  return `<!doctype html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} · ${esc(t(sol ? 'dlSol' : 'dlBlank'))}</title>
+<style>
+body{margin:0;background:#fff;color:#16181d;font:15px/1.55 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:780px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 8px}
+.sub{color:#555;font-size:13px}.ver{display:inline-block;border:1.5px solid #16181d;border-radius:4px;padding:1px 8px;font-weight:600;margin-right:8px}
+.who{display:flex;gap:24px;margin:18px 0;font-size:14px}.who span{flex:1;border-bottom:1px solid #16181d;padding-bottom:2px}
+.legend{font-size:12.5px;color:#555;border:1px solid #ddd;border-radius:6px;padding:8px 10px}
+.q{border-top:1px solid #ddd;padding:14px 0;break-inside:avoid}
+.qh{display:flex;gap:10px;align-items:baseline}.k{color:#666;font-size:12.5px;font-weight:400}
+.stem{margin:6px 0}pre{background:#f4f4f2;border:1px solid #ddd;border-radius:6px;padding:10px 12px;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+code{font:13px ui-monospace,Menlo,monospace;background:#f4f4f2;padding:1px 4px;border-radius:3px}
+.ch{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px}.ch li.ok{font-weight:600}.b{display:inline-block;width:1.4em}
+.bl{display:grid;gap:10px;margin:8px 0}.line{display:inline-block;width:75%;border-bottom:1px solid #16181d;height:1.2em}
+.box{border:1px solid #999;border-radius:6px;height:130px;margin:8px 0}
+code.ok,.ch li.ok .b{color:#0b6b3a}.also{color:#555;font-size:12.5px}
+.sol,.ex{background:#f2f7f3;border:1px solid #cfe3d6;border-radius:6px;padding:8px 10px;margin-top:8px;font-size:14px}.ex{background:#f7f7f4;border-color:#e2e2dc}
+.case{break-before:auto}.bg{background:#f7f7f4;border:1px solid #e2e2dc;border-radius:6px;padding:10px 12px}
+table{border-collapse:collapse;font:12.5px ui-monospace,Menlo,monospace;margin:8px 0}th,td{border-bottom:1px solid #ddd;padding:3px 12px 3px 0;text-align:left}th{color:#555}
+.tn,.more{font-size:12px;color:#555}.cols{font-size:13px;color:#444}
+.foot{margin-top:32px;font-size:11.5px;color:#777}
+@media print{main{padding:0}.q{break-inside:avoid}}
+</style></head><body><main>
+<h1>${esc(title)}</h1>
+<div class="sub"><span class="ver">${esc(t(sol ? 'dlSol' : 'dlBlank'))}</span>${esc(t('metaN', {n: S.exam.length, p: total}))} · ${localDate()}</div>
+${sol ? '' : `<div class="who"><span>${esc(t('dlName'))}:</span><span>${esc(t('dlSid'))}:</span></div>`}
+<p class="legend">○ ${esc(t('lgCircle'))} · □ ${esc(t('lgSquare'))}</p>
+${items}
+<p class="foot">${esc(t('foot'))}</p>
+</main></body></html>`;
+}
+async function saveFile(name, text) {
+  if (S.downloads) return S.downloads.save({filename: name, data: text});
+  if (IN_CLAUDE) throw {code: 'unavailable'};
+  const url = URL.createObjectURL(new Blob([text], {type: 'text/html;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+async function downloadPaper() {
+  if (!S.exam.length) return;
+  const base = `C8-exam-${localDate()}`;
+  try {
+    await saveFile(`${base}-blank.html`, exportHTML(false));
+    if (!S.downloads) await new Promise(r => setTimeout(r, 500));
+    await saveFile(`${base}-solutions.html`, exportHTML(true));
+    setStatus(t('dlDone'));
+  } catch (e) {
+    setStatus(t(e?.code === 'declined' ? 'dlDeclined' : 'dlUnavailable'), e?.code !== 'declined');
+  }
+}
+
 // ---------- static text & language ----------
 function applyStatic() {
   document.documentElement.lang = {zh: 'zh-CN', en: 'en', es: 'es'}[LANG];
@@ -4000,7 +4173,7 @@ function setLang(l) {
   snap.forEach(s => { const e = el(s.id); if (!e) return; if (e.type === 'radio' || e.type === 'checkbox') e.checked = s.checked; else e.value = s.value; });
   units().forEach(({q, key}) => { if (q.res || q.self != null) showResult(key, false); });
   if (S.submitted) renderResults();
-  updateAnswered();
+  updateAnswered(); renderPinUI();
   const st = $('#status'); if (!st.hidden) setStatus('');
 }
 
@@ -4068,6 +4241,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.lang) { setLang(d.lang); return; }
+  if (d.act === 'pin' || d.act === 'unpin') { togglePin(); return; }
+  if (d.act === 'download') { downloadPaper(); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
@@ -4103,7 +4278,7 @@ document.addEventListener('click', e => {
     el('ex' + d.self).innerHTML = explainHTML(q, d.self); afterScore(d.self);
   }
   else if (d.aiGrade != null) { aiGrade(d.aiGrade); }
-  else if (d.reveal != null) { getQ(d.reveal).revealed = true; showResult(d.reveal, false); }
+  else if (d.reveal != null) { getQ(d.reveal).revealed = true; showResult(d.reveal, false); savePinned(); }
   else if (d.override != null) {
     const q = getQ(d.override); q.res.score = 1; q.res.oks = q.res.oks.map(() => true); if (q.attempts <= 1) { q.firstScore = 1; q.everWrong = false; } paintVerdict(d.override); showResult(d.override, false);
     el('ex' + d.override).innerHTML = explainHTML(q, d.override); afterScore(d.override);
@@ -4111,6 +4286,7 @@ document.addEventListener('click', e => {
   else if (d.drill) { S.topics = new Set([d.drill]); renderSetup(); generate(); }
   else if (d.act === 'again') { generate(); window.scrollTo(0, 0); }
   else if (d.act === 'retry') {
+    if (blockIfPinned()) return;
     S.exam = S.exam.filter(q => (q.k === 'case' ? q.parts : [q]).some(p => { const s = unitScore(p); return s != null && s < 1; })).map(q => prep(q._src));
     S.title = {key: 'tRetry'}; S.endedAt = null; renderExam(); setStatus(''); go('paper');
   }
@@ -4122,11 +4298,12 @@ $('#topicList').addEventListener('change', e => {
 });
 $('#genBtn').addEventListener('click', () => generate());
 $('#submitBtn').addEventListener('click', submitAll);
-$('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); });
-$('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); });
+$('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
+$('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#kbSearch').addEventListener('input', renderKB);
 $('#mkPractice').addEventListener('click', () => {
   const list = store.get('mistakes', []); if (!list.length) return;
+  if (S.pinned) { go('paper'); blockIfPinned(); return; }
   S.exam = R.shuffle(list).slice(0, 20).map(m => { const {ts, ...src} = m; return prep(src); });
   S.title = {key: 'tMistakes'}; S.endedAt = null;
   renderExam(); setStatus(t('mkStatus')); go('paper');
@@ -4139,7 +4316,8 @@ $('#mkClear').addEventListener('click', e => {
 
 // ---------- start ----------
 applyStatic(); renderSetup(); if (S.src === 'ai') $('#aiBox').open = true; renderKB(); renderMistakes(); route();
-setTitle(); S.exam = buildExam(); renderExam();
+if (!restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
+renderPinUI();
 if (window.claude?.use) {
   window.claude.use('sample').then(s => { if (s) { S.sample = s; renderSetup(); } }).catch(() => {});
 }

@@ -18,7 +18,7 @@ function setLang(l) {
   snap.forEach(s => { const e = el(s.id); if (!e) return; if (e.type === 'radio' || e.type === 'checkbox') e.checked = s.checked; else e.value = s.value; });
   units().forEach(({q, key}) => { if (q.res || q.self != null) showResult(key, false); });
   if (S.submitted) renderResults();
-  updateAnswered();
+  updateAnswered(); renderPinUI();
   const st = $('#status'); if (!st.hidden) setStatus('');
 }
 
@@ -86,6 +86,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.lang) { setLang(d.lang); return; }
+  if (d.act === 'pin' || d.act === 'unpin') { togglePin(); return; }
+  if (d.act === 'download') { downloadPaper(); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
@@ -121,7 +123,7 @@ document.addEventListener('click', e => {
     el('ex' + d.self).innerHTML = explainHTML(q, d.self); afterScore(d.self);
   }
   else if (d.aiGrade != null) { aiGrade(d.aiGrade); }
-  else if (d.reveal != null) { getQ(d.reveal).revealed = true; showResult(d.reveal, false); }
+  else if (d.reveal != null) { getQ(d.reveal).revealed = true; showResult(d.reveal, false); savePinned(); }
   else if (d.override != null) {
     const q = getQ(d.override); q.res.score = 1; q.res.oks = q.res.oks.map(() => true); if (q.attempts <= 1) { q.firstScore = 1; q.everWrong = false; } paintVerdict(d.override); showResult(d.override, false);
     el('ex' + d.override).innerHTML = explainHTML(q, d.override); afterScore(d.override);
@@ -129,6 +131,7 @@ document.addEventListener('click', e => {
   else if (d.drill) { S.topics = new Set([d.drill]); renderSetup(); generate(); }
   else if (d.act === 'again') { generate(); window.scrollTo(0, 0); }
   else if (d.act === 'retry') {
+    if (blockIfPinned()) return;
     S.exam = S.exam.filter(q => (q.k === 'case' ? q.parts : [q]).some(p => { const s = unitScore(p); return s != null && s < 1; })).map(q => prep(q._src));
     S.title = {key: 'tRetry'}; S.endedAt = null; renderExam(); setStatus(''); go('paper');
   }
@@ -140,11 +143,12 @@ $('#topicList').addEventListener('change', e => {
 });
 $('#genBtn').addEventListener('click', () => generate());
 $('#submitBtn').addEventListener('click', submitAll);
-$('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); });
-$('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); });
+$('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
+$('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#kbSearch').addEventListener('input', renderKB);
 $('#mkPractice').addEventListener('click', () => {
   const list = store.get('mistakes', []); if (!list.length) return;
+  if (S.pinned) { go('paper'); blockIfPinned(); return; }
   S.exam = R.shuffle(list).slice(0, 20).map(m => { const {ts, ...src} = m; return prep(src); });
   S.title = {key: 'tMistakes'}; S.endedAt = null;
   renderExam(); setStatus(t('mkStatus')); go('paper');
@@ -157,7 +161,8 @@ $('#mkClear').addEventListener('click', e => {
 
 // ---------- start ----------
 applyStatic(); renderSetup(); if (S.src === 'ai') $('#aiBox').open = true; renderKB(); renderMistakes(); route();
-setTitle(); S.exam = buildExam(); renderExam();
+if (!restorePinned()) { setTitle(); S.exam = buildExam(); renderExam(); }
+renderPinUI();
 if (window.claude?.use) {
   window.claude.use('sample').then(s => { if (s) { S.sample = s; renderSetup(); } }).catch(() => {});
 }

@@ -179,6 +179,7 @@ function afterScore(key) {
   if (parts.some(p => p.everWrong)) addMistake(top);
   else if (scores.every(s => s != null && s >= 1)) dropMistake(top.id);
   if (S.submitted) renderResults();
+  savePinned();
 }
 function paintCase(i) {
   const q = S.exam[i]; const done = q.parts.filter(p => unitScore(p) != null);
@@ -214,7 +215,7 @@ function explainHTML(q, key) {
 function submitAll() {
   S.submitted = true; S.endedAt = Date.now(); clearInterval(S.timer);
   units().forEach(({q, key}) => showResult(key, q.k !== 'short' || !q.res, true));
-  renderResults();
+  renderResults(); savePinned();
   $('#results').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 function renderResults() {
@@ -365,6 +366,7 @@ function importAIResult(res) {
 }
 
 async function generate() {
+  if (blockIfPinned()) return;
   if (!S.topics.size) { go('exam'); setupErr(t('needTopic')); return; }
   if (!S.kinds.size && !nCases()) { go('exam'); setupErr(t('needType')); return; }
   saveSettings(); setTitle(); S.endedAt = null; setupErr('');

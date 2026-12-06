@@ -80,6 +80,11 @@ main { padding-block: 20px 60px; }
 /* paper screen */
 .paper-page { max-width: 880px; margin: 0 auto; display: grid; gap: 12px; }
 .paper-tools { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tools-r { display: flex; gap: 8px; flex-wrap: wrap; }
+.ghost.pin.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pin-note { font-size: 13px; color: var(--accent); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pin-note .ghost { padding: 3px 10px; font-size: 12.5px; }
+.primary:disabled { opacity: .45; cursor: not-allowed; }
 
 /* setup rail */
 
@@ -295,7 +300,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
         </div>
       </div>
       <div class="genbar">
-        <div class="genbar-text"><b id="sumLine"></b><span class="hint" id="poolInfo"></span></div>
+        <div class="genbar-text"><b id="sumLine"></b><span class="hint" id="poolInfo"></span><span class="pin-note" id="pinNote" hidden></span></div>
         <button class="primary" id="genBtn" data-t="genBtn"></button>
       </div>
     </div>
@@ -305,7 +310,11 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
     <div class="paper-page">
       <div class="paper-tools">
         <button class="ghost" data-act="toSetup" data-t="toSetup"></button>
-        <button class="ghost" data-act="again" data-t="again"></button>
+        <div class="tools-r">
+          <button class="ghost" id="dlBtn" data-act="download" data-t="download"></button>
+          <button class="ghost pin" id="pinBtn" data-act="pin"></button>
+          <button class="ghost" data-act="again" data-t="again"></button>
+        </div>
       </div>
       <div class="paper">
         <div class="paper-head">
