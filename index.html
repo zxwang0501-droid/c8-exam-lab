@@ -3572,7 +3572,10 @@ document.addEventListener('change', e => {
 });
 
 // ---------- grading ----------
-const norm = s => String(s).trim().replace(/\s+/g, '').replace(/"/g, "'").replace(/;+$/, '');
+// Chinese input methods type full-width punctuation (，（）＂) and curly quotes (“ ” ‘ ’); NFKC turns the full-width
+// forms into ASCII, and every kind of quote becomes ' so answers typed in Chinese mode grade the same.
+const norm = s => String(s).normalize('NFKC').replace(/[\u201C\u201D\u201E\u201F\u2033\u301D\u301E"]/g, "'").replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
+  .replace(/\u3002/g, '.').replace(/\u3001/g, ',').trim().replace(/\s+/g, '').replace(/;+$/, '');
 const loosen = s => norm(s).toLowerCase().replace(/array\(|\)|\[|\]/g, '');
 
 // Canonical form of a code answer, so equivalent spellings compare equal:
