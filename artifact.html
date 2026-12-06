@@ -216,6 +216,8 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .mk .stem { font-size: 14.5px; }
 .mk .meta { font-size: 12px; }
 .mk-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mk-btns { display: flex; gap: 6px; flex: none; }
+.mk-do { padding: 4px 10px; font-size: 12.5px; border-color: var(--accent); color: var(--accent); }
 .mk-del { padding: 4px 10px; font-size: 12.5px; flex: none; }
 .mk-del:hover { border-color: var(--bad); color: var(--bad); }
 .mk-undo { margin-left: 8px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink); }
@@ -682,7 +684,8 @@ const UI = {
   dlDone:{zh:'已下载两个文件：空白卷和答案卷。用浏览器打开即可；想要 PDF，可以在浏览器里打印并选“存储为 PDF”。', en:'Downloaded two files: the blank paper and the solutions. Open them in a browser; to get a PDF, print and choose Save as PDF.', es:'Se descargaron dos archivos: el examen en blanco y las soluciones. Ábrelos en un navegador; para un PDF, imprime y elige Guardar como PDF.'},
   dlDeclined:{zh:'下载已取消。', en:'Download canceled.', es:'Descarga cancelada.'},
   dlUnavailable:{zh:'这里暂时不能下载文件。请在 GitHub 网站版本里下载。', en:'Downloads are not available here. Use the GitHub Pages version of the site to download.', es:'Aquí no se pueden descargar archivos. Usa la versión del sitio en GitHub Pages.'},
-  mkDel:{zh:'删除', en:'Remove', es:'Quitar'}, mkUndo:{zh:'撤销', en:'Undo', es:'Deshacer'},
+  mkDel:{zh:'删除', en:'Remove', es:'Quitar'}, mkDo:{zh:'练这道', en:'Practice', es:'Practicar'},
+  tMistakeOne:{zh:'错题重练 · 单题', en:'Mistake review · one question', es:'Repaso de errores · una pregunta'}, mkUndo:{zh:'撤销', en:'Undo', es:'Deshacer'},
   mkDeleted:{zh:'已删除 1 道。', en:'Removed 1 question.', es:'Se quitó 1 pregunta.'},
   recheck:{zh:'再次检查 Re-check', en:'Check again', es:'Revisar otra vez'}, reveal:{zh:'查看答案和解析', en:'Show answer and explanation', es:'Ver respuesta y explicación'},
   tryAgain:{zh:'可以改一改答案再检查，或者', en:'Change your answer and check again, or', es:'Cambia tu respuesta y revisa otra vez, o'},
@@ -3960,8 +3963,16 @@ function renderMistakes() {
   $('#mkPractice').disabled = !list.length;
   $('#mkList').innerHTML = list.map(m => {
     let q; try { q = baseOf(m); } catch { q = m; }
-    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
+    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><div class="mk-btns"><button class="ghost mk-do" data-mkdo="${esc(m.id)}">${esc(t('mkDo'))}</button><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
   }).join('');
+}
+// Practice one saved mistake on its own paper.
+function practiceMistake(id) {
+  const m = store.get('mistakes', []).find(x => x.id === id); if (!m) return;
+  if (S.pinned) { go('paper'); blockIfPinned(); return; }
+  const {ts, ...src} = m;
+  S.exam = [prep(src)]; S.title = {key: 'tMistakeOne'}; S.endedAt = null;
+  renderExam(); setStatus(t('mkStatus')); go('paper');
 }
 // Remove one saved mistake; the last removal can be undone.
 function deleteMistake(id) {
@@ -4378,6 +4389,7 @@ document.addEventListener('click', e => {
   if (d.act === 'download') { downloadPaper(); return; }
   if (d.askOpen != null) { const q = getQ(d.askOpen); q.askOpen = true; rerenderExplain(d.askOpen); el('askIn' + d.askOpen)?.focus(); return; }
   if (d.askSend != null) { askSend(d.askSend); return; }
+  if (d.mkdo) { practiceMistake(d.mkdo); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }

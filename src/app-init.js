@@ -90,6 +90,7 @@ document.addEventListener('click', e => {
   if (d.act === 'download') { downloadPaper(); return; }
   if (d.askOpen != null) { const q = getQ(d.askOpen); q.askOpen = true; rerenderExplain(d.askOpen); el('askIn' + d.askOpen)?.focus(); return; }
   if (d.askSend != null) { askSend(d.askSend); return; }
+  if (d.mkdo) { practiceMistake(d.mkdo); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }

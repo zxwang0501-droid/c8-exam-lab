@@ -257,8 +257,16 @@ function renderMistakes() {
   $('#mkPractice').disabled = !list.length;
   $('#mkList').innerHTML = list.map(m => {
     let q; try { q = baseOf(m); } catch { q = m; }
-    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
+    return `<div class="mk"><div class="mk-top"><div class="meta"><span class="tag kind">${esc(kindShort(q.k))}</span> ${(q.t || []).filter(x => TOPIC[x]).map(x => esc(LANG === 'zh' ? TOPIC[x].zh : topicName(x))).join(' · ')} · ${new Date(m.ts).toLocaleDateString()}</div><div class="mk-btns"><button class="ghost mk-do" data-mkdo="${esc(m.id)}">${esc(t('mkDo'))}</button><button class="ghost mk-del" data-mkdel="${esc(m.id)}" aria-label="${esc(t('mkDel'))}">${esc(t('mkDel'))}</button></div></div><div class="stem">${q.k === 'case' ? '<b>' + esc(q.title) + '</b> — ' + rich(q.bg) : rich(q.q)}</div></div>`;
   }).join('');
+}
+// Practice one saved mistake on its own paper.
+function practiceMistake(id) {
+  const m = store.get('mistakes', []).find(x => x.id === id); if (!m) return;
+  if (S.pinned) { go('paper'); blockIfPinned(); return; }
+  const {ts, ...src} = m;
+  S.exam = [prep(src)]; S.title = {key: 'tMistakeOne'}; S.endedAt = null;
+  renderExam(); setStatus(t('mkStatus')); go('paper');
 }
 // Remove one saved mistake; the last removal can be undone.
 function deleteMistake(id) {
