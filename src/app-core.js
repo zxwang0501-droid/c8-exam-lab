@@ -61,7 +61,7 @@ function baseOf(src) {
 function prep(src) { const q = shuffleChoices(baseOf(src)); q._src = src; return q; }
 function relocal(q) {
   const n = shuffleChoices(baseOf(q._src), q._order); n._src = q._src;
-  const carry = (from, to) => { for (const k of ['res', 'self', 'ai', 'revealed', 'firstScore', 'everWrong', 'attempts']) to[k] = from[k]; };
+  const carry = (from, to) => { for (const k of ['res', 'self', 'ai', 'revealed', 'firstScore', 'everWrong', 'attempts', 'chat', 'askOpen']) to[k] = from[k]; };
   if (n.k === 'case') n.parts.forEach((p, j) => carry(q.parts[j], p)); else carry(q, n);
   return n;
 }
@@ -137,7 +137,7 @@ function buildExam() {
 
 // ---------- rendering ----------
 function renderExam(keep) {
-  if (!keep) { S.submitted = false; units().forEach(({q}) => { q.res = null; q.self = null; q.ai = null; q.revealed = false; q.firstScore = null; q.everWrong = false; q.attempts = 0; }); }
+  if (!keep) { S.submitted = false; units().forEach(({q}) => { q.res = null; q.self = null; q.ai = null; q.revealed = false; q.firstScore = null; q.everWrong = false; q.attempts = 0; q.chat = null; q.askOpen = false; q.askBusy = false; q.askNote = ''; }); }
   $('#paperTitle').textContent = examTitle();
   const singles = S.exam.filter(q => q.k !== 'case'), cases = S.exam.filter(q => q.k === 'case');
   const total = S.exam.reduce((s, q) => s + ptsOf(q), 0);

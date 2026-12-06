@@ -1,7 +1,7 @@
 // ---------- pinned paper: the same paper (and your answers) survives reloads until you unpin it ----------
 const PIN_KEY = 'pinned';
 S.pinned = !!store.get(PIN_KEY, null);
-const unitState = p => ({res: p.res, self: p.self, ai: p.ai, revealed: p.revealed, firstScore: p.firstScore, everWrong: p.everWrong, attempts: p.attempts});
+const unitState = p => ({res: p.res, self: p.self, ai: p.ai, revealed: p.revealed, firstScore: p.firstScore, everWrong: p.everWrong, attempts: p.attempts, chat: p.chat, askOpen: p.askOpen});
 function snapshotAnswers() {
   const a = {};
   document.querySelectorAll('#questions input, #questions textarea').forEach(e => {

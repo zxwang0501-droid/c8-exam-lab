@@ -212,7 +212,7 @@ function explainHTML(q, key) {
       ${aiReady() ? `<button class="ghost" data-ai-grade="${key}">${t(S.ai.provider === 'chat' ? 'gradeChat' : 'aiGradeBtn')}</button>` : ''}</div>` : '';
   const override = q.k === 'code' && q.res && q.res.score < 1 ? `<div class="selfgrade">${t('eqQ')}<button class="ghost" data-override="${key}">${t('markRight')}</button></div>` : '';
   const ai = q.ai ? `<div class="ai-fb"><b>${t('aiFb')}</b>${q.ai}</div>` : '';
-  return `<div class="explain"><div class="ans">${ans}</div>${model}${keys}<div>${rich(q.e || '')}</div>${self}${override}${ai}</div>`;
+  return `<div class="explain"><div class="ans">${ans}</div>${model}${keys}<div>${rich(q.e || '')}</div>${self}${override}${ai}${askHTML(q, key)}</div>`;
 }
 
 function submitAll() {

@@ -88,6 +88,8 @@ document.addEventListener('click', e => {
   if (d.lang) { setLang(d.lang); return; }
   if (d.act === 'pin' || d.act === 'unpin') { togglePin(); return; }
   if (d.act === 'download') { downloadPaper(); return; }
+  if (d.askOpen != null) { const q = getQ(d.askOpen); q.askOpen = true; rerenderExplain(d.askOpen); el('askIn' + d.askOpen)?.focus(); return; }
+  if (d.askSend != null) { askSend(d.askSend); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
@@ -146,6 +148,7 @@ $('#submitBtn').addEventListener('click', submitAll);
 $('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#kbSearch').addEventListener('input', renderKB);
+$('#questions').addEventListener('keydown', e => { if (e.target.id?.startsWith('askIn') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askSend(e.target.id.slice(5)); } });
 $('#mkPractice').addEventListener('click', () => {
   const list = store.get('mistakes', []); if (!list.length) return;
   if (S.pinned) { go('paper'); blockIfPinned(); return; }

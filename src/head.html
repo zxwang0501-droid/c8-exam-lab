@@ -159,6 +159,17 @@ textarea { font-family: var(--f-body); font-size: 14.5px; min-height: 92px; resi
 .explain .ans { font-weight: 600; }
 .explain ul { margin: 0; padding-left: 20px; }
 .explain .ai-fb { border-top: 1px dashed var(--line); padding-top: 8px; }
+.ask-btn { justify-self: start; }
+.ask { border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 10px; }
+.ask-h { font-weight: 600; font-size: 13.5px; }
+.msg { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+.msg.user { background: var(--accent-soft); border-color: transparent; }
+.msg b { font-size: 12px; color: var(--muted); }
+.msg-body { font-size: 14px; overflow-wrap: anywhere; }
+.msg-body pre.code { margin: 6px 0; }
+.ask textarea { min-height: 70px; }
+.ask .hint { display: grid; gap: 6px; }
+.ask-copy { min-height: 120px; font-family: var(--f-mono); font-size: 12px; }
 .selfgrade { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
 .selfgrade button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
 .submit-bar { position: sticky; bottom: 0; z-index: 3; background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); padding: 14px 26px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }

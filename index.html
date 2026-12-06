@@ -176,6 +176,17 @@ textarea { font-family: var(--f-body); font-size: 14.5px; min-height: 92px; resi
 .explain .ans { font-weight: 600; }
 .explain ul { margin: 0; padding-left: 20px; }
 .explain .ai-fb { border-top: 1px dashed var(--line); padding-top: 8px; }
+.ask-btn { justify-self: start; }
+.ask { border-top: 1px dashed var(--line); padding-top: 10px; display: grid; gap: 10px; }
+.ask-h { font-weight: 600; font-size: 13.5px; }
+.msg { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+.msg.user { background: var(--accent-soft); border-color: transparent; }
+.msg b { font-size: 12px; color: var(--muted); }
+.msg-body { font-size: 14px; overflow-wrap: anywhere; }
+.msg-body pre.code { margin: 6px 0; }
+.ask textarea { min-height: 70px; }
+.ask .hint { display: grid; gap: 6px; }
+.ask-copy { min-height: 120px; font-family: var(--f-mono); font-size: 12px; }
 .selfgrade { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
 .selfgrade button.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
 .submit-bar { position: sticky; bottom: 0; z-index: 3; background: var(--card); border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); padding: 14px 26px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
@@ -661,6 +672,11 @@ const UI = {
   tfTitle:{zh:'True or False', en:'True or False', es:'Verdadero o falso'}, tfBg:{zh:'For each statement below, choose True or False. Each part is worth 2 points.', en:'For each statement below, choose True or False. Each part is worth 2 points.', es:'Para cada afirmación, elige Verdadero o Falso. Cada parte vale 2 puntos.'},
   foot:{zh:'非官方学习工具，与 UC Berkeley 及 Data 8 / Data C8 课程团队无关。所有题目和概念解释均为原创；知识点范围参考课程教材 Computational and Inferential Thinking（Adhikari、DeNero、Wagner 著，CC BY-NC-ND 4.0），题型参考 data8.org 公开的历年考试。Unofficial study tool, not affiliated with UC Berkeley or the course staff.', en:'Unofficial study tool, not affiliated with UC Berkeley or the Data 8 / Data C8 course staff. All questions and concept explanations are original. Topic coverage follows the course textbook Computational and Inferential Thinking by Ani Adhikari, John DeNero, and David Wagner (CC BY-NC-ND 4.0), and question styles follow the past exams posted on data8.org.', es:'Herramienta de estudio no oficial, sin relación con UC Berkeley ni con el equipo de Data 8 / Data C8. Todas las preguntas y explicaciones son originales. Los temas siguen el libro del curso Computational and Inferential Thinking de Ani Adhikari, John DeNero y David Wagner (CC BY-NC-ND 4.0), y el estilo de las preguntas sigue los exámenes publicados en data8.org.'},
   langLabel:{zh:'界面语言', en:'Language', es:'Idioma'},
+  askOpen:{zh:'对解析有疑问？问 {who}', en:'Not convinced? Ask {who}', es:'¿Dudas? Pregunta a {who}'},
+  askPh:{zh:'比如：为什么 C 不对？能换个例子解释吗？（Ctrl/⌘ + Enter 发送）', en:'e.g. Why is C wrong? Can you explain with another example? (Ctrl/⌘ + Enter to send)', es:'p. ej. ¿Por qué C es incorrecta? ¿Puedes explicarlo con otro ejemplo? (Ctrl/⌘ + Enter para enviar)'},
+  askSend:{zh:'发送', en:'Send', es:'Enviar'}, askYou:{zh:'你', en:'You', es:'Tú'}, askThinking:{zh:'思考中…', en:'Thinking…', es:'Pensando…'},
+  askCopied:{zh:'已复制你的问题和这道题的完整信息，粘贴到 ChatGPT 或 Claude：', en:'Copied your question with this question\'s full context. Paste it into ChatGPT or Claude:', es:'Se copió tu pregunta con todo el contexto de esta pregunta. Pégala en ChatGPT o Claude:'},
+  askErr:{zh:'没能得到回答（{w}）。', en:'No answer came back ({w}).', es:'No llegó respuesta ({w}).'},
   pin:{zh:'固定这套试卷', en:'Pin this paper', es:'Fijar este examen'}, unpin:{zh:'已固定 · 解除固定', en:'Pinned · Unpin', es:'Fijado · Quitar'},
   pinnedNote:{zh:'试卷已固定：刷新或重新打开网页，都会保留这套题和你的作答，直到你点“解除固定”。', en:'This paper is pinned: refreshing or reopening the site keeps these questions and your answers until you unpin it.', es:'Este examen está fijado: al recargar o volver a abrir el sitio se conservan las preguntas y tus respuestas hasta que lo quites.'},
   pinnedShort:{zh:'当前试卷已固定，不能出新题。', en:'A paper is pinned, so new sets are paused.', es:'Hay un examen fijado; no se crean nuevos.'}, unpinShort:{zh:'解除固定', en:'Unpin', es:'Quitar fijado'},
@@ -3272,7 +3288,7 @@ function baseOf(src) {
 function prep(src) { const q = shuffleChoices(baseOf(src)); q._src = src; return q; }
 function relocal(q) {
   const n = shuffleChoices(baseOf(q._src), q._order); n._src = q._src;
-  const carry = (from, to) => { for (const k of ['res', 'self', 'ai', 'revealed', 'firstScore', 'everWrong', 'attempts']) to[k] = from[k]; };
+  const carry = (from, to) => { for (const k of ['res', 'self', 'ai', 'revealed', 'firstScore', 'everWrong', 'attempts', 'chat', 'askOpen']) to[k] = from[k]; };
   if (n.k === 'case') n.parts.forEach((p, j) => carry(q.parts[j], p)); else carry(q, n);
   return n;
 }
@@ -3348,7 +3364,7 @@ function buildExam() {
 
 // ---------- rendering ----------
 function renderExam(keep) {
-  if (!keep) { S.submitted = false; units().forEach(({q}) => { q.res = null; q.self = null; q.ai = null; q.revealed = false; q.firstScore = null; q.everWrong = false; q.attempts = 0; }); }
+  if (!keep) { S.submitted = false; units().forEach(({q}) => { q.res = null; q.self = null; q.ai = null; q.revealed = false; q.firstScore = null; q.everWrong = false; q.attempts = 0; q.chat = null; q.askOpen = false; q.askBusy = false; q.askNote = ''; }); }
   $('#paperTitle').textContent = examTitle();
   const singles = S.exam.filter(q => q.k !== 'case'), cases = S.exam.filter(q => q.k === 'case');
   const total = S.exam.reduce((s, q) => s + ptsOf(q), 0);
@@ -3458,11 +3474,12 @@ function parseLoose(text) {
 
 // Claude Messages API over HTTP, streamed so long case-study replies do not time out.
 const FALLBACK_MODELS = ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-fable-5-1'];
-async function callAnthropic(prompt, kind, signal, onProgress) {
+async function callAnthropic(prompt, kind, signal, onProgress, onText) {
+  const messages = Array.isArray(prompt) ? prompt : [{role: 'user', content: prompt}];
   const model = (S.ai.models.anthropic || '').trim() || 'claude-opus-5-5';
   const headers = {'content-type': 'application/json', 'x-api-key': S.ai.keys.anthropic, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true'};
-  const body = {model, max_tokens: kind === 'grade' ? 8000 : 64000, stream: true, messages: [{role: 'user', content: prompt}]};
-  if (/^claude-(opus-5|sonnet-5-5|haiku-5-5|fable-5|mythos-5)/.test(model)) body.output_config = {effort: kind === 'grade' ? 'low' : 'high'};
+  const body = {model, max_tokens: kind === 'grade' || kind === 'ask' ? 8000 : 64000, stream: true, messages};
+  if (/^claude-(opus-5|sonnet-5-5|haiku-5-5|fable-5|mythos-5)/.test(model)) body.output_config = {effort: kind === 'grade' ? 'low' : kind === 'ask' ? 'medium' : 'high'};
   if (FALLBACK_MODELS.includes(model)) { headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; body.fallbacks = 'default'; }
   let res;
   try { res = await fetch('https://api.anthropic.com/v1/messages', {method: 'POST', headers, body: JSON.stringify(body), signal}); }
@@ -3480,7 +3497,7 @@ async function callAnthropic(prompt, kind, signal, onProgress) {
         const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
         if (!data) continue;
         let ev; try { ev = JSON.parse(data); } catch { continue; }
-        if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { text += ev.delta.text; onProgress?.(text.length); }
+        if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { text += ev.delta.text; onProgress?.(text.length); onText?.(text); }
         else if (ev.type === 'message_delta' && ev.delta?.stop_reason) stop = ev.delta.stop_reason;
         else if (ev.type === 'error') throw {code: 'http', status: 'stream', message: ev.error?.message || 'stream error'};
       }
@@ -3492,13 +3509,14 @@ async function callAnthropic(prompt, kind, signal, onProgress) {
 }
 
 // OpenAI Chat Completions over HTTP, asking for a JSON object back.
-async function callOpenAI(prompt, signal) {
+async function callOpenAI(prompt, signal, json = true) {
+  const messages = Array.isArray(prompt) ? prompt : [{role: 'user', content: prompt}];
   const model = (S.ai.models.openai || '').trim() || 'gpt-5';
   let res;
   try {
     res = await fetch('https://api.openai.com/v1/chat/completions', {method: 'POST', signal,
       headers: {'content-type': 'application/json', authorization: 'Bearer ' + S.ai.keys.openai},
-      body: JSON.stringify({model, messages: [{role: 'user', content: prompt}], response_format: {type: 'json_object'}})});
+      body: JSON.stringify(json ? {model, messages, response_format: {type: 'json_object'}} : {model, messages})});
   } catch (e) { throw e?.name === 'AbortError' ? {code: 'cancelled'} : {code: 'network'}; }
   const j = await res.json().catch(() => null);
   if (!res.ok) throw {code: 'http', status: res.status, message: j?.error?.message || res.statusText};
@@ -3570,6 +3588,85 @@ document.addEventListener('change', e => {
   S.ai.remember = e.target.checked; store.set('aiRemember', S.ai.remember);
   ['anthropic', 'openai'].forEach(p => writeKey(p, S.ai.remember ? S.ai.keys[p] : ''));
 });
+
+// ---------- ask the AI about one question's solution (multi-turn, streamed) ----------
+async function aiText(turns, {onText, signal} = {}) {
+  const p = S.ai.provider;
+  if (p === 'app') return (await S.sample(turns, {signal, cache: false, onText: ({text}) => onText?.(text)})).text;
+  if (p === 'anthropic') return callAnthropic(turns, 'ask', signal, null, onText);
+  if (p === 'openai') { const txt = await callOpenAI(turns, signal, false); onText?.(txt); return txt; }
+  throw {code: 'manual'};
+}
+const askWho = () => ({app: 'Claude', anthropic: 'Claude', openai: 'ChatGPT', chat: 'ChatGPT / Claude'})[S.ai.provider] || 'Claude';
+// Light Markdown for AI replies: escape first, then ``` blocks, `code`, **bold**, line breaks.
+function md(s) {
+  const parts = String(s).split('```');
+  return parts.map((x, i) => i % 2 ? `<pre class="code">${esc(x.replace(/^[a-z]*\n/, ''))}</pre>` : rich(x)).join('');
+}
+function studentAnswer(q, key) {
+  if (q.k === 'mc' || q.k === 'tf') { const c = document.querySelector(`input[name="q${key}"]:checked`); if (!c) return '(no answer)'; const j = +c.value; return q.k === 'tf' ? t(j === 0 ? 'T' : 'F') : `${LETTERS[j]}. ${q.c[j]}`; }
+  if (q.k === 'multi') { const v = [...document.querySelectorAll(`input[name="q${key}"]:checked`)].map(e => LETTERS[+e.value]); return v.length ? v.join(', ') : '(no answer)'; }
+  if (q.k === 'code') return q.blanks.map((b, j) => `[${b.l}] ${(el(`q${key}b${j}`)?.value || '').trim() || '(blank)'}`).join('; ');
+  return (el(`q${key}t`)?.value || '').trim() || '(no answer)';
+}
+function askContext(q, key) {
+  const parent = String(key).includes('-') ? S.exam[+String(key).split('-')[0]] : null;
+  const L = {zh: 'simplified Chinese, keeping English course terms', en: 'English', es: 'Spanish, keeping code and course terms in English'}[LANG];
+  let right = '';
+  if (q.k === 'mc') right = `${LETTERS[q.a]}. ${q.c[q.a]}`;
+  else if (q.k === 'multi') right = q.a.map(j => `${LETTERS[j]}. ${q.c[j]}`).join(' | ');
+  else if (q.k === 'tf') right = q.a ? 'True' : 'False';
+  else if (q.k === 'code') right = q.blanks.map(b => `[${b.l}] ${b.acc.join('  OR  ')}`).join('; ');
+  else right = q.a;
+  return `You are a patient UC Berkeley Data 8 (Data C8) tutor. A student is reviewing a practice question and is not satisfied with the explanation the app gave. Answer the student's question directly, in ${L}, using the course's approach (the datascience Table API, simulation-based inference, the course's precise wording such as "fail to reject the null"). If the official answer or explanation is wrong or unclear, say so plainly and give the correct reasoning. Keep it focused: usually under 200 words, with a small example when it helps.
+
+${parent ? `Case-study background: ${parent.bg}\n${parent.cols ? 'Columns: ' + parent.cols.join('; ') + '\n' : ''}${parent.code ? 'Shared code:\n' + parent.code + '\n' : ''}` : ''}Question: ${q.q}
+${q.code ? 'Code:\n' + q.code + '\n' : ''}${q.c ? 'Choices:\n' + q.c.map((c, j) => `${LETTERS[j]}. ${c}`).join('\n') + '\n' : ''}Official answer: ${right}
+${q.p && q.p.length ? 'Grading key points: ' + q.p.join(' | ') + '\n' : ''}Official explanation: ${q.e || '(none)'}
+Student's answer: ${studentAnswer(q, key)}`;
+}
+function askHTML(q, key) {
+  if (!q.askOpen) return `<button class="ghost ask-btn" data-ask-open="${key}">${esc(t('askOpen', {who: askWho()}))}</button>`;
+  const thread = (q.chat || []).map(m => `<div class="msg ${m.role}"><b>${esc(m.role === 'user' ? t('askYou') : askWho())}</b><div class="msg-body">${m.role === 'user' ? rich(m.content) : md(m.content || t('askThinking'))}</div></div>`).join('');
+  return `<div class="ask" id="ask${key}">
+    <div class="ask-h">${esc(t('askOpen', {who: askWho()}))}</div>
+    ${thread}${q.askNote ? `<p class="hint">${q.askNote}</p>` : ''}
+    <textarea id="askIn${key}" placeholder="${esc(t('askPh'))}"></textarea>
+    <div class="q-actions"><button class="primary" data-ask-send="${key}"${q.askBusy ? ' disabled' : ''}>${esc(t('askSend'))}</button></div>
+  </div>`;
+}
+const rerenderExplain = key => { const q = getQ(key), box = el('ex' + key); if (q && box && box.querySelector('.explain')) box.innerHTML = explainHTML(q, key); };
+async function askSend(key) {
+  const q = getQ(key); const box = el(`askIn${key}`); const text = (box?.value || '').trim();
+  if (!text || q.askBusy) return;
+  q.chat = q.chat || []; q.askNote = '';
+  const ctx = askContext(q, key);
+  if (S.ai.provider === 'chat') {
+    const full = `${ctx}\n\nStudent's question: ${text}`;
+    const ok = await copyText(full);
+    q.askNote = esc(t(ok ? 'askCopied' : 'copyFail')) + ' <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a> · <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a>'
+      + (ok ? '' : `<textarea class="ask-copy" readonly>${esc(full)}</textarea>`);
+    rerenderExplain(key); return;
+  }
+  if (!aiReady()) { q.askNote = esc(t(S.ai.provider === 'app' ? 'appWait' : 'needKey')); rerenderExplain(key); return; }
+  // The first user turn carries the question's full context; later turns are the student's follow-ups.
+  const turns = q.chat.map((m, i) => ({role: m.role, content: i === 0 ? `${ctx}\n\nStudent's question: ${m.content}` : m.content}));
+  turns.push({role: 'user', content: q.chat.length ? text : `${ctx}\n\nStudent's question: ${text}`});
+  q.chat.push({role: 'user', content: text}, {role: 'assistant', content: ''});
+  q.askBusy = true; rerenderExplain(key);
+  const bubble = () => el(`ask${key}`)?.querySelectorAll('.msg.assistant .msg-body');
+  try {
+    const reply = await aiText(turns, {onText: txt => { q.chat[q.chat.length - 1].content = txt; const b = bubble(); if (b && b.length) b[b.length - 1].innerHTML = md(txt); }});
+    q.chat[q.chat.length - 1].content = reply || '';
+  } catch (e) {
+    q.chat.pop(); q.chat.pop();
+    q.askNote = esc(t('askErr', {w: aiErrMsg(e)}));
+    if (box) box.value = text;
+  } finally {
+    q.askBusy = false; rerenderExplain(key); savePinned();
+    if (q.askNote && el(`askIn${key}`)) el(`askIn${key}`).value = text;
+  }
+}
 
 // ---------- grading ----------
 // Chinese input methods type full-width punctuation (，（）＂) and curly quotes (“ ” ‘ ’); NFKC turns the full-width
@@ -3785,7 +3882,7 @@ function explainHTML(q, key) {
       ${aiReady() ? `<button class="ghost" data-ai-grade="${key}">${t(S.ai.provider === 'chat' ? 'gradeChat' : 'aiGradeBtn')}</button>` : ''}</div>` : '';
   const override = q.k === 'code' && q.res && q.res.score < 1 ? `<div class="selfgrade">${t('eqQ')}<button class="ghost" data-override="${key}">${t('markRight')}</button></div>` : '';
   const ai = q.ai ? `<div class="ai-fb"><b>${t('aiFb')}</b>${q.ai}</div>` : '';
-  return `<div class="explain"><div class="ans">${ans}</div>${model}${keys}<div>${rich(q.e || '')}</div>${self}${override}${ai}</div>`;
+  return `<div class="explain"><div class="ans">${ans}</div>${model}${keys}<div>${rich(q.e || '')}</div>${self}${override}${ai}${askHTML(q, key)}</div>`;
 }
 
 function submitAll() {
@@ -4008,7 +4105,7 @@ async function aiGrade(key) {
 // ---------- pinned paper: the same paper (and your answers) survives reloads until you unpin it ----------
 const PIN_KEY = 'pinned';
 S.pinned = !!store.get(PIN_KEY, null);
-const unitState = p => ({res: p.res, self: p.self, ai: p.ai, revealed: p.revealed, firstScore: p.firstScore, everWrong: p.everWrong, attempts: p.attempts});
+const unitState = p => ({res: p.res, self: p.self, ai: p.ai, revealed: p.revealed, firstScore: p.firstScore, everWrong: p.everWrong, attempts: p.attempts, chat: p.chat, askOpen: p.askOpen});
 function snapshotAnswers() {
   const a = {};
   document.querySelectorAll('#questions input, #questions textarea').forEach(e => {
@@ -4246,6 +4343,8 @@ document.addEventListener('click', e => {
   if (d.lang) { setLang(d.lang); return; }
   if (d.act === 'pin' || d.act === 'unpin') { togglePin(); return; }
   if (d.act === 'download') { downloadPaper(); return; }
+  if (d.askOpen != null) { const q = getQ(d.askOpen); q.askOpen = true; rerenderExplain(d.askOpen); el('askIn' + d.askOpen)?.focus(); return; }
+  if (d.askSend != null) { askSend(d.askSend); return; }
   if (d.mkdel) { deleteMistake(d.mkdel); return; }
   if (d.act === 'mkUndo') { undoMistake(); return; }
   if (d.aip) { S.ai.provider = d.aip; store.set('aiProvider', d.aip); renderAIPanel(); return; }
@@ -4304,6 +4403,7 @@ $('#submitBtn').addEventListener('click', submitAll);
 $('#questions').addEventListener('input', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#questions').addEventListener('change', e => { updateAnswered(); markStale(e.target); savePinnedSoon(); });
 $('#kbSearch').addEventListener('input', renderKB);
+$('#questions').addEventListener('keydown', e => { if (e.target.id?.startsWith('askIn') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); askSend(e.target.id.slice(5)); } });
 $('#mkPractice').addEventListener('click', () => {
   const list = store.get('mistakes', []); if (!list.length) return;
   if (S.pinned) { go('paper'); blockIfPinned(); return; }
